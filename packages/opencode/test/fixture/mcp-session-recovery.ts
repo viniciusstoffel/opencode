@@ -1,6 +1,4 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js"
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
-import { LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/sdk/types.js"
+import { Client, LATEST_PROTOCOL_VERSION, StreamableHTTPClientTransport } from "@modelcontextprotocol/client"
 
 const posts: Array<{ method: string; session: string | null }> = []
 let initializeCount = 0
@@ -44,6 +42,9 @@ try {
   await client.connect(new StreamableHTTPClientTransport(server.url))
   await client.ping()
   process.stdout.write(JSON.stringify(posts))
+} catch (error) {
+  const err = error as { status?: number; message?: string }
+  process.stdout.write(JSON.stringify({ posts, error: { status: err.status, message: err.message } }))
 } finally {
   await client.close()
   server.stop(true)

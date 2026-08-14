@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/client"
 
 test("does not reconnect an SSE stream after a JSON-RPC error response", async () => {
   let requests = 0

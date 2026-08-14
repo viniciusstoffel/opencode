@@ -2,7 +2,7 @@ import path from "node:path"
 import { describe, expect, test } from "bun:test"
 
 describe("mcp session recovery", () => {
-  test("reinitializes and retries once after a session-bound POST returns 404", async () => {
+  test("surfaces a session-bound 404 as an error without auto-reinitializing", async () => {
     const child = Bun.spawn([process.execPath, path.join(import.meta.dir, "../fixture/mcp-session-recovery.ts")], {
       cwd: path.join(import.meta.dir, "../.."),
       stdout: "pipe",
@@ -15,13 +15,13 @@ describe("mcp session recovery", () => {
     ])
 
     expect(code, stderr).toBe(0)
-    expect(JSON.parse(stdout)).toEqual([
-      { method: "initialize", session: null },
-      { method: "notifications/initialized", session: "expired" },
-      { method: "ping", session: "expired" },
-      { method: "initialize", session: null },
-      { method: "notifications/initialized", session: "replacement" },
-      { method: "ping", session: "replacement" },
-    ])
+    expect(JSON.parse(stdout)).toEqual({
+      posts: [
+        { method: "initialize", session: null },
+        { method: "notifications/initialized", session: "expired" },
+        { method: "ping", session: "expired" },
+      ],
+      error: { status: 404, message: "Error POSTing to endpoint: Session not found" },
+    })
   })
 })
