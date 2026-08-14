@@ -44,6 +44,9 @@ const CLIENT_OPTIONS = {
     // https://github.com/anomalyco/opencode/issues/28567
     // tasks: {},
   },
+  // v2 auto-aggregates paginated lists; keep the same ceiling the manual
+  // paginate loop enforced before (v2 default is 64).
+  listMaxPages: McpCatalog.MAX_LIST_PAGES,
 } satisfies ClientOptions
 
 export const Resource = Schema.Struct({

@@ -161,7 +161,7 @@ export class McpOAuthProvider implements OAuthClientProvider {
     return newState
   }
 
-  async invalidateCredentials(type: "all" | "client" | "tokens"): Promise<void> {
+  async invalidateCredentials(type: "all" | "client" | "tokens" | "verifier" | "discovery"): Promise<void> {
     const entry = await Effect.runPromise(this.auth.get(this.mcpName))
     if (!entry) return
     switch (type) {
@@ -175,6 +175,14 @@ export class McpOAuthProvider implements OAuthClientProvider {
       case "tokens":
         delete entry.tokens
         await Effect.runPromise(this.auth.set(this.mcpName, entry))
+        break
+      case "verifier":
+        await Effect.runPromise(this.auth.clearCodeVerifier(this.mcpName))
+        await Effect.runPromise(this.auth.clearOAuthState(this.mcpName))
+        break
+      case "discovery":
+        // ponytail: no discovery state is persisted (saveDiscoveryState not
+        // implemented), so nothing to clear.
         break
     }
   }
@@ -204,7 +212,7 @@ export class McpOAuthPendingProvider extends McpOAuthProvider {
     this.pendingTokens = tokens
   }
 
-  override async invalidateCredentials(type: "all" | "client" | "tokens"): Promise<void> {
+  override async invalidateCredentials(type: "all" | "client" | "tokens" | "verifier" | "discovery"): Promise<void> {
     if (type === "all" || type === "client") this.pendingClientInfo = undefined
     if (type === "all" || type === "tokens") this.pendingTokens = undefined
   }

@@ -1,22 +1,9 @@
-import { Client, type StandardSchemaV1, type Tool as MCPToolDef } from "@modelcontextprotocol/client"
+import { Client, type Tool as MCPToolDef } from "@modelcontextprotocol/client"
 import { dynamicTool, jsonSchema, type JSONSchema7, type Tool } from "ai"
 import { Effect } from "effect"
 
 const DEFAULT_TIMEOUT = 30_000
-const MAX_LIST_PAGES = 1_000
-
-// ponytail: v2 no longer validates outputSchema in listTools, so the tolerant
-// path only fires if the SDK reintroduces strict outputSchema checks; a
-// passthrough schema reproduces the old "skip output validation" fallback.
-const passthroughSchema = {
-  "~standard": {
-    version: 1,
-    vendor: "opencode",
-    validate: (value: unknown) => ({ value }),
-  },
-} satisfies StandardSchemaV1
-
-type ListToolsPage = { tools: MCPToolDef[]; nextCursor?: string }
+export const MAX_LIST_PAGES = 1_000
 
 export async function paginate<T, R extends { nextCursor?: string }>(
   list: (cursor?: string) => Promise<R>,
@@ -27,12 +14,12 @@ export async function paginate<T, R extends { nextCursor?: string }>(
   let cursor: string | undefined
 
   for (let page = 0; page < MAX_LIST_PAGES; page++) {
-    const page = await list(cursor)
-    result.push(...items(page))
-    if (page.nextCursor === undefined) return result
-    if (cursors.has(page.nextCursor)) throw new Error(`MCP list returned duplicate cursor: ${page.nextCursor}`)
-    cursors.add(page.nextCursor)
-    cursor = page.nextCursor
+    const batch = await list(cursor)
+    result.push(...items(batch))
+    if (batch.nextCursor === undefined) return result
+    if (cursors.has(batch.nextCursor)) throw new Error(`MCP list returned duplicate cursor: ${batch.nextCursor}`)
+    cursors.add(batch.nextCursor)
+    cursor = batch.nextCursor
   }
 
   throw new Error(`MCP list exceeded ${MAX_LIST_PAGES} pages`)
@@ -150,25 +137,12 @@ function listTools(client: Client, timeout: number) {
       paginate(
         async (cursor) => {
           const params = cursor === undefined ? undefined : { cursor }
-          try {
-            return await client.listTools(params, { timeout })
-          } catch (error) {
-            if (!(error instanceof Error) || !isOutputSchemaValidationError(error)) throw error
-            return client.request({ method: "tools/list", params }, passthroughSchema, {
-              timeout,
-            }) as Promise<ListToolsPage>
-          }
+          return client.listTools(params, { timeout })
         },
         (result) => result.tools,
       ),
     catch: (error) => (error instanceof Error ? error : new Error(String(error))),
   })
-}
-
-function isOutputSchemaValidationError(error: Error) {
-  return /can't resolve reference|resolves to more than one schema|outputSchema|schema.*reference|reference.*schema/i.test(
-    error.message,
-  )
 }
 
 export * as McpCatalog from "./catalog"
